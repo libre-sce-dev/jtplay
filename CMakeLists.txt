@@ -150,7 +150,7 @@ target_link_libraries(jtplay PRIVATE
 # jtplay-plugin: the plugin runner as a program of its own ("jtplay --plugin"
 # without the window, the player and their libraries), for trying plugins
 # out on a PC. Not for the console: there is nowhere to run it.
-if(NOT ORBIS)
+if(NOT ORBIS AND NOT PROSPERO)
     add_executable(jtplay-plugin ${JTPLAY_PLUGIN_HOST_SOURCES})
     target_compile_options(jtplay-plugin PRIVATE -Wall)
     if(JTPLAY_WERROR)
@@ -217,7 +217,7 @@ if(ORBIS)
     endif()
     set(JTPLAY_PKG ${CMAKE_CURRENT_BINARY_DIR}/jtplay-v${major}.${minor}.pkg)
 
-    file(COPY ${CMAKE_SYSROOT}/usr/etc/ca-bundle.crt DESTINATION ${CMAKE_CURRENT_SOURCE_DIR})
+    file(COPY ${CMAKE_SYSROOT}/user/local/etc/ca-bundle.crt DESTINATION ${CMAKE_CURRENT_SOURCE_DIR})
 
     # A non-game application ("gdc"), which a PS5 running it as a PS4 app
     # treats as a media app: only that gets the remote's media keys there.
@@ -245,4 +245,20 @@ if(ORBIS)
         DEPENDS jtplay_pkg ${CMAKE_CURRENT_BINARY_DIR}/${JTPLAY_CONTENT_ID}.pkg
         VERBATIM)
     add_custom_target(jtplay_named_pkg ALL DEPENDS ${JTPLAY_PKG})
+endif()
+
+if(PROSPERO)
+    pkg_check_modules(EGL REQUIRED egl)
+    pkg_check_modules(GL REQUIRED gl)
+    pkg_check_modules(VULKAN REQUIRED vulkan)
+
+    file(COPY ${CMAKE_SYSROOT}/user/local/etc/ca-bundle.crt DESTINATION ${CMAKE_CURRENT_SOURCE_DIR})
+    prospero_add_pkg(jtplay
+        TITLE jtplay
+        TITLE_ID BREW54327
+        CONTENT_ID IV0000-BREW54327_00-JTPLAY0000000000
+        DOWNLOAD_DATA_SIZE 1024
+        ASSETS sce_sys assets fonts plugins ca-bundle.crt
+        MODULES libEGL.so.1 libGL.so.1 libgallium-${EGL_VERSION}.so libvulkan.so.1
+    )
 endif()

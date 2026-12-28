@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#if defined(__SCE__)
+#include <malloc_np.h>
+#endif
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
@@ -854,44 +857,16 @@ void App::RouteKey(Rml::Event& event, int key) {
 namespace {
 
 #if defined(__SCE__)
-extern "C" {
-int malloc_stats_fast(void* managed_size);
-}
-
-// SceLibcMallocManagedSize, as malloc_stats_fast() fills it in.
-struct LibcManagedSize {
-  unsigned short size;
-  unsigned short version;
-  unsigned int reserved;
-  uint64_t max_system_size;
-  uint64_t current_system_size;
-  uint64_t max_inuse_size;
-  uint64_t current_inuse_size;
-};
-
-// malloc_stats_fast() answers only if the struct already holds the version and
-// size the caller speaks. The decompiled check names them the other way round
-// from the struct's comments, so both orders are tried.
-bool ReadLibcHeap(LibcManagedSize& out) {
-  for (int attempt = 0; attempt < 2; attempt++) {
-    LibcManagedSize managed{};
-    managed.size = attempt == 0 ? 40 : 1;
-    managed.version = attempt == 0 ? 1 : 40;
-    if (malloc_stats_fast(&managed) == 0) {
-      out = managed;
-      return true;
-    }
-  }
-  return false;
-}
-
 std::string MemoryLine() {
-  LibcManagedSize managed{};
-  if (!ReadLibcHeap(managed))
+  // jemalloc only updates its numbers when the epoch is set.
+  uint64_t epoch = 1;
+  size_t used = 0;
+  size_t len = sizeof(used);
+  mallctl("epoch", nullptr, nullptr, &epoch, sizeof(epoch));
+  if (mallctl("stats.allocated", &used, &len, nullptr, 0) != 0)
     return "heap n/a";
   char buf[64];
-  std::snprintf(buf, sizeof(buf), "heap %.1f MB",
-                (double)managed.current_inuse_size / (1024.0 * 1024.0));
+  std::snprintf(buf, sizeof(buf), "heap %.1f MB", (double)used / (1024.0 * 1024.0));
   return buf;
 }
 #else

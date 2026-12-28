@@ -169,7 +169,7 @@ bool Backend::Initialize(const char* window_name, int width, int height, bool al
 
 	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
-#if defined(__ORBIS__)
+#if defined(__SCE__)
 	// jtplay: 10 bits per component, for less banding in video and for HDR10
 	// (see Backend::RequestHdr()).
 	SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 10);
@@ -194,7 +194,7 @@ bool Backend::Initialize(const char* window_name, int width, int height, bool al
 #else
 	const Uint32 window_flags = (SDL_WINDOW_OPENGL | (allow_resize ? SDL_WINDOW_RESIZABLE : 0));
 	SDL_Window* window = SDL_CreateWindow(window_name, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height, window_flags);
-#if defined(__ORBIS__)
+#if defined(__SCE__)
 	if (!window)
 	{
 		// No 10-bit config: 8 bits, as before.
@@ -454,7 +454,7 @@ void Backend::BeginFrame(const std::function<void(int width, int height)>& under
 	data->render_interface.BeginFrame();
 }
 
-#if defined(__ORBIS__)
+#if defined(__SCE__)
 #ifndef SDL_HINT_VIDEO_PS4_HDR
 	#define SDL_HINT_VIDEO_PS4_HDR "SDL_VIDEO_PS4_HDR"
 #endif

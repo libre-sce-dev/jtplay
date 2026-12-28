@@ -390,7 +390,7 @@ bool Player::Initialize(std::string& error, const std::string& fonts_dir) {
     {"input-vo-keyboard", "no", false},
     {"osd-level", "0", false},
     {"hwdec", "no", false},
-#if defined(__ORBIS__)
+#if defined(__SCE__)
     // H.264 and HEVC on the console's hardware decoder (FFmpeg's
     // h264_videodec2, hevc_videodec2). To mpv these are ordinary decoders that
     // write each picture straight into the renderer's buffers (direct
@@ -421,7 +421,7 @@ bool Player::Initialize(std::string& error, const std::string& fonts_dir) {
     {"hls-bitrate", "max", false},
     // Set again for every file by Open(); see kReconnectOptions.
     {"stream-lavf-o", kReconnectOptions, false},
-#if defined(__ORBIS__)
+#if defined(__SCE__)
     // The demuxer cache shares the pool with the GPU's memory.
     {"demuxer-max-bytes", "64MiB", false},
     {"demuxer-max-back-bytes", "16MiB", false},
@@ -445,7 +445,7 @@ bool Player::Initialize(std::string& error, const std::string& fonts_dir) {
     mpv_set_option_string(mpv_, "sub-bold", "yes");
   }
 
-#if defined(__ORBIS__)
+#if defined(__SCE__)
   // Frames paced to the display's refresh (ReportSwap() tells mpv when the
   // screen flips), with the audio resampled slightly to keep up. With A/V sync
   // instead, 60 fps video on a 60 Hz screen drops frames in runs as the clocks
