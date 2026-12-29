@@ -11,6 +11,24 @@ by claude.ai.
 - SMB shares
 - Online sources through plugins
 
+
+## Reporting bugs and making contributions
+If you encounter a problem with jtplay, please [file a GitHub issue][issues].
+Before opening an issue, please:
+- Search existing issues to avoid duplicates.
+- Provide a clear and concise description of the problem.
+- Include steps to reproduce the issue and relevant code examples or error
+  messages.
+- Write your report in English. Submissions in other languages will be closed
+  without further discussion.
+
+If you plan to submit a pull request that changes more than a few lines of code,
+please open an issue first so we can discuss the proposed changes. This helps
+ensure that the proposed solution aligns with the project's goals before you
+invest time implementing it.
+
 ## License
 GPL-3.0, see [LICENSE](LICENSE). Icons are from [Lucide](https://lucide.dev)
 (ISC).
+
+[issues]: https://github.com/libre-sce-dev/jtplay/issues/new
