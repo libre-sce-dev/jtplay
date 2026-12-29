@@ -11,6 +11,12 @@ by claude.ai.
 - SMB shares
 - Online sources through plugins
 
+## Your own plugins
+Put them in the folder `jtplay/plugins` on a USB drive, or on the PS4 in
+`/data/jtplay/plugins`. A plugin is a JavaScript file with a name that ends in
+`.js`; the ones that come with jtplay are in [plugins](plugins). A file with the
+same name as one of those replaces it.
+
 
 ## Reporting bugs and making contributions
 If you encounter a problem with jtplay, please [file a GitHub issue][issues].

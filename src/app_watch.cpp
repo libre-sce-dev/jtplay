@@ -201,6 +201,10 @@ void App::Launch(const browse::Entry& entry, int64_t start_seconds, bool from_qu
         if (!launch_from_queue_) {
           DropQueueMore(); // (another folder's page)
           queue_ = std::move(launch_queue_);
+          // Its own order each time, with this item first: what follows is not
+          // the same as the last time, and the whole folder is still to come.
+          if (shuffle_)
+            SetShuffle(true);
           playing_place_source_ = std::move(launch_place_source_);
           playing_place_ = std::move(launch_place_);
         }

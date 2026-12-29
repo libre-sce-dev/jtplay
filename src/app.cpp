@@ -112,6 +112,12 @@ bool App::Initialize(Rml::Context* context, const Options& options, std::string&
   for (const std::string& dir : {options.plugins_dir, options.user_plugins_dir})
     if (!dir.empty())
       plugin_dirs.push_back(dir);
+#if defined(__SCE__)
+  // The user's directory is hard to reach on a console, so also where files are
+  // easy to put. Which of these an app can see depends on the console.
+  for (const char* root : {"/data", "/mnt/usb0", "/mnt/usb1", "/usb0", "/usb1"})
+    plugin_dirs.push_back(std::string(root) + "/jtplay/plugins");
+#endif
   if (!plugin_dirs.empty()) {
     auto env = std::make_shared<browse::JsEnvironment>();
     env->data_dir = cache_dir + "/plugin-data";
