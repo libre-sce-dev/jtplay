@@ -35,7 +35,7 @@ const PAGES = 2;
 const PAGE_SIZE = 100;
 const CACHE_SEC = 60 * 60;
 // The museum asks who is calling.
-const HEADERS = { "AIC-User-Agent": "jtplay media player (github.com/ps4-homebrew-dev/jtplay)" };
+const HEADERS = { "AIC-User-Agent": "jtplay media player (github.com/libre-sce-dev/jtplay)" };
 
 // [query, name, what hangs there].
 const ROOMS = [

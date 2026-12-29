@@ -44,7 +44,7 @@ constexpr size_t kMaxSmbImageBytes = 24u << 20;
 constexpr long kStallTimeoutMs = 15000; // no data for this long: give up
 // Artwork downloads say who is asking (see Fetch).
 constexpr const char* kUserAgent =
-  "jtplay/" JTPLAY_VERSION " (+https://github.com/ps4-homebrew-dev/jtplay)";
+  "jtplay/" JTPLAY_VERSION " (+https://github.com/libre-sce-dev/jtplay)";
 
 // Cache limits in files and bytes; past either, the least recently used go,
 // down to nine tenths so the next file doesn't sweep again. The disk also holds
