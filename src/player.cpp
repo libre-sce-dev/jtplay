@@ -395,7 +395,7 @@ bool Player::Initialize(std::string& error, const std::string& fonts_dir) {
     // h264_videodec2, hevc_videodec2). To mpv these are ordinary decoders that
     // write each picture straight into the renderer's buffers (direct
     // rendering, below). A stream they cannot open goes to the rest of the
-    // list; one the hardware refuses later is handed over by the decoder.
+    // list.
     // The console's decoders first; mpv falls back to FFmpeg's own after
     // them. h264_videodec2 leaves H.264 beyond 1080p at more than 30 fps to
     // FFmpeg's decoder, as the console's doesn't keep up with it.
