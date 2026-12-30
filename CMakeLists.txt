@@ -252,11 +252,18 @@ if(PROSPERO)
     pkg_check_modules(GL REQUIRED gl)
     pkg_check_modules(VULKAN REQUIRED vulkan)
 
+    # param.json has XX.YYY.ZZZ: 1.11 is 01.011.000
+    math(EXPR major "100 + ${PROJECT_VERSION_MAJOR}")
+    math(EXPR minor "1000 + ${PROJECT_VERSION_MINOR}")
+    string(SUBSTRING ${major} 1 2 major)
+    string(SUBSTRING ${minor} 1 3 minor)
+
     file(COPY ${CMAKE_SYSROOT}/user/local/etc/ca-bundle.crt DESTINATION ${CMAKE_CURRENT_SOURCE_DIR})
     prospero_add_pkg(jtplay
         TITLE jtplay
         TITLE_ID BREW54327
         CONTENT_ID IV0000-BREW54327_00-JTPLAY0000000000
+        VERSION ${major}.${minor}.000
         DOWNLOAD_DATA_SIZE 1024
         ASSETS sce_sys assets fonts plugins ca-bundle.crt
         MODULES libEGL.so.1 libGL.so.1 libgallium-${EGL_VERSION}.so libvulkan.so.1
