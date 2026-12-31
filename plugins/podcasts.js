@@ -196,13 +196,10 @@ const utf8Length = s => utf8Walk(s, Infinity).bytes;
 
 // --- A little RSS reading ------------------------------------------------
 
-const unwrapCdata = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
-
 // Markup, entities and HTML that was escaped into the text (common in
 // <itunes:summary>) all removed: plain, single-spaced text.
 function plainText(s) {
-    return util.stripTags(util.decodeEntities(util.stripTags(unwrapCdata(s))))
-        .replace(/\s+/g, " ").trim();
+    return util.text(s).replace(/\s+/g, " ").trim();
 }
 
 const tagRes = {};

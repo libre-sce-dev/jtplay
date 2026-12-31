@@ -9,7 +9,6 @@
 #include <cstdio>
 #include <ctime>
 #include <string>
-#include <unordered_set>
 
 #include <RmlUi/Core.h>
 
@@ -263,19 +262,6 @@ inline void FetchPage(const browse::SourcePtr& source, const net::CancelToken& c
     source->BrowsePage(id, cursor, out, next, error);
   else if (!source->SearchPage(folder, query, cursor, out, next, error) && error.empty())
     error = "the search failed";
-}
-
-// Appends what 'to' does not have yet: a page can overlap the previous one
-// (the listing shifted while paged). Returns how many that were.
-inline size_t AppendNew(browse::Listing& to, const browse::Listing& page) {
-  std::unordered_set<std::string> seen;
-  for (const browse::Entry& e : to)
-    seen.insert(e.id);
-  const size_t before = to.size();
-  for (const browse::Entry& e : page)
-    if (seen.insert(e.id).second)
-      to.push_back(e);
-  return to.size() - before;
 }
 
 } // namespace appdetail

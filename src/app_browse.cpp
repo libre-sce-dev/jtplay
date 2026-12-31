@@ -752,7 +752,7 @@ void App::LoadMore() {
       if (!was_on_more && sel_entry_ >= 0)
         keep = here.entries[sel_entry_].id;
 
-      const size_t added = AppendNew(here.raw, result);
+      const size_t added = browse::AppendNew(here.raw, result);
       // A source that keeps handing back the same page has no more.
       here.next = added == 0 && next == cursor ? std::string() : next;
       NoteSourceArt(current_source_, here.raw);

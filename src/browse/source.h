@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -54,6 +55,19 @@ struct Entry {
 };
 
 using Listing = std::vector<Entry>;
+
+// Appends what 'to' does not have yet: a page can overlap the previous one
+// (the listing shifted while paged). Returns how many that were.
+inline size_t AppendNew(Listing& to, const Listing& page) {
+  std::unordered_set<std::string> seen;
+  for (const Entry& e : to)
+    seen.insert(e.id);
+  const size_t before = to.size();
+  for (const Entry& e : page)
+    if (seen.insert(e.id).second)
+      to.push_back(e);
+  return to.size() - before;
+}
 
 // What the player is handed to play an entry. Made by Source::Resolve() as
 // playback starts, so anything short-lived in it is fresh.

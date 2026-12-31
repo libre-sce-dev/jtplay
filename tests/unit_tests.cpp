@@ -14,6 +14,7 @@
 
 #include "browse/dlna_source.h"
 #include "browse/fs_source.h"
+#include "browse/source.h"
 #include "library.h"
 #include "upnp/http.h"
 #include "util/image_size.h"
@@ -260,6 +261,22 @@ void TestFsSearch(const std::string& scratch) {
     ::rmdir(it->c_str());
 }
 
+void TestAppendNew() {
+  const auto listing = [](std::vector<const char*> ids) {
+    browse::Listing out(ids.size());
+    for (size_t i = 0; i < ids.size(); i++)
+      out[i].id = ids[i];
+    return out;
+  };
+
+  browse::Listing list = listing({"a", "b"});
+  CHECK_EQ(browse::AppendNew(list, listing({"b", "c", "c", "d"})), (size_t)2);
+  CHECK_EQ(list.size(), (size_t)4);
+  CHECK(list.size() == 4 && list[2].id == "c" && list[3].id == "d");
+  CHECK_EQ(browse::AppendNew(list, listing({"c", "d"})), (size_t)0); // the same page again
+  CHECK_EQ(list.size(), (size_t)4);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -270,6 +287,7 @@ int main(int argc, char** argv) {
   TestAdopt(scratch);
   TestDlnaSearchOffered();
   TestFsSearch(scratch);
+  TestAppendNew();
   if (g_failures) {
     std::fprintf(stderr, "%d check(s) failed\n", g_failures);
     return 1;

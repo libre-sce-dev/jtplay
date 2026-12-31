@@ -218,7 +218,7 @@ void App::QueueLoadMore(bool advance) {
       // sort); duplicates are left out.
       const size_t before = queue_.entries.size();
       const bool fresh_order = play_order_key_ == PlayOrderKey();
-      const size_t added = AppendNew(queue_.entries, result);
+      const size_t added = browse::AppendNew(queue_.entries, result);
       queue_.next = added == 0 && next == cursor ? std::string() : next;
       // The play order grows likewise: shuffled, the new page is shuffled on
       // its own after the rest, so nothing plays twice.
@@ -241,7 +241,7 @@ void App::QueueLoadMore(bool advance) {
         if (here.id == id && here.query == query && here.next == cursor) {
           const std::string keep = sel_entry_ >= 0 && sel_entry_ < (int)here.entries.size()
                                  ? here.entries[sel_entry_].id : std::string();
-          AppendNew(here.raw, result);
+          browse::AppendNew(here.raw, result);
           here.next = queue_.next;
           NoteSourceArt(current_source_, here.raw);
           SortLevel(here);
