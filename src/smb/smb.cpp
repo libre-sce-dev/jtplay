@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <cctype>
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
@@ -26,6 +25,7 @@
 #include <smb2/libsmb2-raw.h>
 
 #include "net/cancel.h"
+#include "util/lower.h"
 
 namespace smb {
 
@@ -36,12 +36,6 @@ constexpr int kTimeoutSeconds = 15;
 // Read ahead of the player: one large request serves many of mpv's small reads,
 // each request being a round trip.
 constexpr size_t kReadChunk = 1u << 20;
-
-std::string Lower(std::string s) {
-  for (char& c : s)
-    c = (char)std::tolower((unsigned char)c);
-  return s;
-}
 
 // libsmb2 takes paths without the leading slash ("" is the share's root).
 std::string ForServer(const std::string& path) {
@@ -84,7 +78,7 @@ std::atomic<unsigned> g_credentials_generation{0};
 
 bool CredentialsFor(const std::string& server, Credentials& out) {
   std::lock_guard<std::mutex> lock(g_mutex);
-  const auto host = g_hosts.find(Lower(server));
+  const auto host = g_hosts.find(util::Lower(server));
   if (host == g_hosts.end())
     return false;
   const auto it = g_credentials.find(host->second);
@@ -213,15 +207,15 @@ smb2_context* SignIn(const std::string& server, const std::string& share, std::s
 void SetCredentials(const std::string& host, const Credentials& credentials) {
   std::lock_guard<std::mutex> lock(g_mutex);
   if (credentials.user.empty())
-    g_credentials.erase(Lower(host));
+    g_credentials.erase(util::Lower(host));
   else
-    g_credentials[Lower(host)] = credentials;
+    g_credentials[util::Lower(host)] = credentials;
   g_credentials_generation++;
 }
 
 bool GetCredentials(const std::string& host, Credentials& out) {
   std::lock_guard<std::mutex> lock(g_mutex);
-  const auto it = g_credentials.find(Lower(host));
+  const auto it = g_credentials.find(util::Lower(host));
   if (it == g_credentials.end())
     return false;
   out = it->second;
@@ -230,7 +224,7 @@ bool GetCredentials(const std::string& host, Credentials& out) {
 
 void NoteServer(const std::string& address, const std::string& host) {
   std::lock_guard<std::mutex> lock(g_mutex);
-  g_hosts[Lower(address)] = Lower(host);
+  g_hosts[util::Lower(address)] = util::Lower(host);
 }
 
 // ---------------------------------------------------------------------------
@@ -264,17 +258,17 @@ void OnAnswer(void* cookie, int status, const rr_entry* entries) {
       continue;
     switch (e->type) {
     case RR_PTR:
-      if (e->data.PTR.domain && Lower(e->name) == kService &&
+      if (e->data.PTR.domain && util::Lower(e->name) == kService &&
           std::find(heard->instances.begin(), heard->instances.end(), e->data.PTR.domain) ==
             heard->instances.end())
         heard->instances.push_back(e->data.PTR.domain);
       break;
     case RR_SRV:
       if (e->data.SRV.target)
-        heard->srv[Lower(e->name)] = {e->data.SRV.target, e->data.SRV.port};
+        heard->srv[util::Lower(e->name)] = {e->data.SRV.target, e->data.SRV.port};
       break;
     case RR_A:
-      heard->a[Lower(e->name)] = e->data.A.addr_str;
+      heard->a[util::Lower(e->name)] = e->data.A.addr_str;
       break;
     default:
       break;
@@ -287,7 +281,7 @@ void OnAnswer(void* cookie, int status, const rr_entry* entries) {
 std::string InstanceName(const std::string& instance) {
   const std::string suffix = std::string(".") + kService;
   if (instance.size() > suffix.size() &&
-      Lower(instance.substr(instance.size() - suffix.size())) == suffix)
+      util::Lower(instance.substr(instance.size() - suffix.size())) == suffix)
     return instance.substr(0, instance.size() - suffix.size());
   return instance;
 }
@@ -320,15 +314,15 @@ bool DiscoverServers(int wait_ms, std::vector<Server>& out, std::string& error) 
   }
 
   for (const std::string& instance : heard.instances) {
-    const auto srv = heard.srv.find(Lower(instance));
+    const auto srv = heard.srv.find(util::Lower(instance));
     if (srv == heard.srv.end())
       continue;
-    const auto a = heard.a.find(Lower(srv->second.first));
+    const auto a = heard.a.find(util::Lower(srv->second.first));
     if (a == heard.a.end())
       continue;
     Server s;
     s.name = InstanceName(instance);
-    s.host = Lower(srv->second.first);
+    s.host = util::Lower(srv->second.first);
     while (!s.host.empty() && s.host.back() == '.')
       s.host.pop_back();
     s.address = a->second + ":" + std::to_string(srv->second.second ? srv->second.second : 445);
@@ -605,7 +599,7 @@ bool ReadFile(const std::string& uri, size_t max_bytes, std::string& body, std::
     return false;
   }
   thread_local Cached cached;
-  const std::string key = Lower(parts.server) + "/" + Lower(parts.share) + "#" +
+  const std::string key = util::Lower(parts.server) + "/" + util::Lower(parts.share) + "#" +
                           std::to_string(g_credentials_generation.load());
 
   // The kept connection first; if stale (closed while idle), once more on a new

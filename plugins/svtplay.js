@@ -85,19 +85,7 @@ const FORMATS = [
 
 // Listings are browsed back and forth (a show, back to the letter, the next
 // show), and A-O is one 1500 item response, so keep answers around briefly.
-const CACHE_TTL_MS = 10 * 60 * 1000;
-const cache = {};
-
-function cached(key, produce) {
-    const hit = cache[key];
-    const now = Date.now();
-    if (hit && now - hit.time < CACHE_TTL_MS) {
-        return hit.value;
-    }
-    const value = produce();
-    cache[key] = {time: now, value: value};
-    return value;
-}
+const CACHE_SEC = 10 * 60;
 
 // 'endpoint' is [url, ua]: the listings' server unless said otherwise.
 function query(op, variables, endpoint) {
@@ -323,7 +311,7 @@ function fetchSelection(selectionId) {
 // The whole A-O catalogue in one request; the letters are our own grouping
 // so that a folder holds tens of entries rather than a thousand.
 function allPrograms() {
-    return cached("programs", () => {
+    return util.memo("programs", CACHE_SEC, () => {
         const res = query(OP.PROGRAMS);
         const selections = (res.programAtillO && res.programAtillO.selections) || [];
         const entries = [];
@@ -433,7 +421,7 @@ function fetchGenre(id) {
 // A show: its seasons, its clips, and whatever else SVT groups with it.
 // 'folderId' picks one of those groups once the user has opened it.
 function fetchShow(path, folderId) {
-    const res = cached("show:" + path, () => query(OP.DETAILS, {
+    const res = util.memo("show:" + path, CACHE_SEC, () => query(OP.DETAILS, {
         path: path,
         includeFullOppetArkiv: true
     }));
@@ -545,7 +533,7 @@ function search(q) {
 // Trades an svtplay path for the svt id of the video on that page, for the
 // listings that give a path and no id.
 function svtIdForPath(path) {
-    return cached("svtid:" + path, () => {
+    return util.memo("svtid:" + path, CACHE_SEC, () => {
         const res = query(OP.VIDEO_ID, {path: path});
         const page = res.detailsPageByPath;
         const svtId = page && page.video && page.video.svtId;

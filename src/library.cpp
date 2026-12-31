@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <cctype>
 #include <chrono>
 #include <thread>
 #include <cstdio>
@@ -14,6 +13,7 @@
 
 #include "net/cancel.h"
 #include "util/atomic_file.h"
+#include "util/lower.h"
 
 #include <tinyxml2.h>
 
@@ -35,12 +35,6 @@ constexpr size_t kMaxRecent = 30;       // remembered lately played
 constexpr size_t kMaxSources = 200;     // remembered sources
 constexpr size_t kMaxPlaceDepth = 32;   // folders remembered per source
 constexpr size_t kMaxViews = 500;       // folders whose view was set
-
-std::string Lower(std::string s) {
-  for (char& c : s)
-    c = (char)std::tolower((unsigned char)c);
-  return s;
-}
 
 std::string Attr(const XMLElement* e, const char* name) {
   const char* v = e->Attribute(name);
@@ -1295,10 +1289,10 @@ bool LibrarySource::SearchPage(const std::string& folder_id, const std::string& 
 // the lot.
 bool LibrarySource::SearchEverything(const std::string& query, browse::Listing& out,
                                      std::string& error) {
-  const std::string needle = Lower(query);
+  const std::string needle = util::Lower(query);
   std::set<std::string> seen;
   auto add = [&](const Ref& ref) {
-    if (Lower(ref.entry.name).find(needle) == std::string::npos)
+    if (util::Lower(ref.entry.name).find(needle) == std::string::npos)
       return;
     if (!seen.insert(ref.source_key + '\n' + ref.entry.id).second)
       return;
@@ -1357,13 +1351,13 @@ std::vector<Ref> LibrarySource::FavoritesBelow(const std::string& folder) const 
 // there). Saved searches are skipped: a query, not a place.
 bool LibrarySource::SearchFavorites(const std::string& folder, const std::string& query,
                                     browse::Listing& out, std::string& error) {
-  const std::string needle = Lower(query);
+  const std::string needle = util::Lower(query);
   const std::vector<Ref> refs = FavoritesBelow(folder);
   std::set<std::string> seen;
   for (const Ref& ref : refs) {
     std::string searched, saved;
     if (ParseSavedSearchId(ref.entry.id, searched, saved) ||
-        Lower(ref.entry.name).find(needle) == std::string::npos ||
+        util::Lower(ref.entry.name).find(needle) == std::string::npos ||
         !seen.insert(ref.source_key + '\n' + ref.entry.id).second)
       continue;
     browse::Entry e = ref.entry;

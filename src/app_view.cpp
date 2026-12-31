@@ -12,23 +12,15 @@
 #include "gamepad.h"
 #include "browse/natural_sort.h"
 #include "icons.h"
+#include "util/lower.h"
 
 using namespace appdetail;
 
 namespace {
 
-// ASCII lower-casing; other characters only match in the case typed.
-std::string Lower(std::string s) {
-  for (char& c : s) {
-    if (c >= 'A' && c <= 'Z')
-      c = (char)(c - 'A' + 'a');
-  }
-  return s;
-}
-
 std::vector<std::string> FilterWords(const std::string& filter) {
   std::vector<std::string> words;
-  const std::string q = Lower(filter);
+  const std::string q = util::Lower(filter);
   for (size_t i = 0; i < q.size();) {
     while (i < q.size() && std::isspace((unsigned char)q[i]))
       i++;
@@ -46,7 +38,7 @@ std::vector<std::string> FilterWords(const std::string& filter) {
 bool MatchesFilter(const browse::Entry& e, const std::vector<std::string>& words) {
   if (words.empty())
     return true;
-  const std::string text = Lower(e.name + "\n" + e.description);
+  const std::string text = util::Lower(e.name + "\n" + e.description);
   for (const std::string& word : words) {
     if (text.find(word) == std::string::npos)
       return false;

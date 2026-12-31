@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // browse::Source / browse::Provider backed by JavaScript plugins (see
-// js_plugin.h for the scripts' side of it, docs/plugins.md for authors).
+// js_plugin.h for the scripts' side of it).
 #ifndef BROWSE_JS_SOURCE_H
 #define BROWSE_JS_SOURCE_H
 

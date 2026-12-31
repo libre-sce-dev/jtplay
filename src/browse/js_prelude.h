@@ -2,7 +2,7 @@
 //
 // The JavaScript part of the plugin host, run in every plugin's runtime after
 // the natives are installed and before the plugin's script (see JsPlugin). It
-// turns the natives in '__native' into the globals docs/plugins.md describes,
+// turns the natives in '__native' into the globals the script uses (see js_plugin.h),
 // and returns the promise helper the host uses.
 //
 // Kept to what every QuickJS understands (ES2020, no modules, no Intl).
@@ -405,7 +405,7 @@ global.http = Object.freeze({
     get: (url, options) => dress(raw.get(url, options)),
     post: (url, body, options) => dress(raw.post(url, body, options)),
     request: options => dress(raw.request(options)),
-    // Several requests at once; see docs/plugins.md.
+    // Several requests at once.
     all: requests => raw.all(requests).map(dress),
     // GET and parse: anything but a 2xx answer with JSON is an Error.
     json(url, options) {

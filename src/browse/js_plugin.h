@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // One JavaScript plugin: a script evaluated in its own QuickJS runtime, and
-// what the host gives it (described in docs/plugins.md):
+// what the host gives it:
 //
 //   console    log / info / debug / warn / error
 //   http       get / post / request / json / all      (js_http.cpp)
@@ -78,7 +78,6 @@ public:
   const std::string& ProviderName() const { return name_; }
   // The file name without ".js": names the plugin's storage and settings.
   const std::string& Id() const { return id_; }
-  const std::string& Path() const { return path_; }
   // The settings the script declared. Fixed once loaded.
   const std::vector<PluginSetting>& Settings() const { return settings_; }
   const JsEnvironment& Environment() const { return *env_; }
@@ -158,7 +157,6 @@ private:
   JSValue settle_;          // the prelude's promise helper
   std::mutex released_mutex_;
   std::vector<JSValue> released_; // see Release()
-  std::string path_;
   std::string id_;
   std::string name_;
   std::string load_error_;

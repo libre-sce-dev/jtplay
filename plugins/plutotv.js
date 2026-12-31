@@ -53,27 +53,14 @@ const DEVICE = {
 const EPG_WINDOW_MIN = 120;
 
 // The guide goes stale faster than the catalogue does.
-const CACHE_TTL_MS = 10 * 60 * 1000;
-const CHANNEL_TTL_MS = 5 * 60 * 1000;
+const CACHE_SEC = 10 * 60;
+const CHANNEL_SEC = 5 * 60;
 
 // The API caps items per category however asked; totalItemsCount says when a
 // category held more.
 const VOD_ITEM_CAP = 100;
 
 const FILM_TYPES = {movie: true, film: true, feature: true};
-
-const cache = {};
-
-function cached(key, ttl, produce) {
-    const hit = cache[key];
-    const now = Date.now();
-    if (hit && now - hit.time < ttl) {
-        return hit.value;
-    }
-    const value = produce();
-    cache[key] = {time: now, value: value};
-    return value;
-}
 
 function text(s) {
     return String(s == null ? "" : s).trim();
@@ -91,63 +78,9 @@ function get(obj, path) {
     return cur == null ? null : cur;
 }
 
-function query(params) {
-    return Object.keys(params).filter((k) => {
-        return params[k] !== null && params[k] !== undefined;
-    }).map((k) => {
-        return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]);
-    }).join("&");
-}
-
-function uuid() {
-    let s = "";
-    for (let i = 0; i < 36; i++) {
-        if (i === 8 || i === 13 || i === 18 || i === 23) {
-            s += "-";
-        } else if (i === 14) {
-            s += "4";
-        } else {
-            const r = Math.floor(Math.random() * 16);
-            s += (i === 19 ? (r & 3) | 8 : r).toString(16);
-        }
-    }
-    return s;
-}
-
-// QuickJS has no atob().
-const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-function base64Decode(s) {
-    let bits = 0;
-    let nbits = 0;
-    let out = "";
-    for (let i = 0; i < s.length; i++) {
-        const v = B64.indexOf(s.charAt(i));
-        if (v < 0) {
-            continue;
-        }
-        bits = (bits << 6) | v;
-        nbits += 6;
-        if (nbits >= 8) {
-            nbits -= 8;
-            out += String.fromCharCode((bits >> nbits) & 255);
-            bits &= (1 << nbits) - 1;
-        }
-    }
-    // The payload is UTF-8; city names are not always ASCII.
-    try {
-        return decodeURIComponent(out.replace(/[^\x00-\x7f]/g, (c) => {
-            return "%" + ("0" + c.charCodeAt(0).toString(16)).slice(-2);
-        }));
-    } catch (e) {
-        return out;
-    }
-}
-
 function jwtPayload(token) {
     try {
-        const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-        return JSON.parse(base64Decode(part));
+        return JSON.parse(util.base64Decode(token.split(".")[1]));
     } catch (e) {
         return null;
     }
@@ -160,7 +93,7 @@ function jwtPayload(token) {
 const deviceId = (() => {
     let id = storage.get("deviceId");
     if (typeof id !== "string" || id.length < 30) {
-        id = uuid();
+        id = util.uuid();
         try {
             storage.set("deviceId", id);
         } catch (e) {
@@ -169,7 +102,7 @@ const deviceId = (() => {
     }
     return id;
 })();
-const sessionId = uuid();
+const sessionId = util.uuid();
 
 let session = null;
 
@@ -184,7 +117,7 @@ function bootParams() {
 }
 
 function boot() {
-    const res = http.get(BOOT_API + "?" + query(bootParams()), {
+    const res = http.get(BOOT_API + "?" + util.query(bootParams()), {
         headers: {Accept: "application/json"},
         timeout: 20
     });
@@ -207,7 +140,7 @@ function boot() {
         params = params.substring(1);
     }
     if (!params) {
-        params = query(bootParams());
+        params = util.query(bootParams());
     }
 
     session = {
@@ -236,7 +169,7 @@ function authorize() {
 function api(base, path, params, retried) {
     const s = authorize();
     let url = base + path;
-    const q = query(params || {});
+    const q = util.query(params || {});
     if (q) {
         url += (url.indexOf("?") < 0 ? "?" : "&") + q;
     }
@@ -539,7 +472,7 @@ function isRealChannel(channel) {
 }
 
 function channels() {
-    return cached("channels", CHANNEL_TTL_MS, () => {
+    return util.memo("channels", CHANNEL_SEC, () => {
         const list = fetchChannels().filter(isRealChannel);
         list.sort((a, b) => (a.number || 0) - (b.number || 0));
         return list;
@@ -590,7 +523,7 @@ function channelsIn(category) {
 // The whole on-demand catalogue in one request. The runtime caps an answer at 8
 // MiB; should Pluto outgrow that, this fails with the runtime's message.
 function vodCategories() {
-    return cached("vod", CACHE_TTL_MS, () => {
+    return util.memo("vod", CACHE_SEC, () => {
         // offset is the category list's page size, not a start: it defaults to
         // 100 and there are more categories than that. limit is ignored here
         // but harmless.
@@ -680,7 +613,7 @@ function filmGenres(list) {
 }
 
 function vodIndex() {
-    return cached("index", CACHE_TTL_MS, () => {
+    return util.memo("index", CACHE_SEC, () => {
         const list = vodCategories();
 
         // Not every region labels its films. If none is, accept anything not a
@@ -753,7 +686,7 @@ function genreItems(kind, genre) {
 
 // A series: every episode of every season comes in one response.
 function seriesData(id) {
-    return cached("series:" + id, CACHE_TTL_MS, () => {
+    return util.memo("series:" + id, CACHE_SEC, () => {
         return api(API, "/v3/vod/series/" + encodeURIComponent(id) + "/seasons", {
             includeItems: "true",
             deviceType: DEVICE.deviceType
@@ -1033,20 +966,6 @@ function splitClips(body, baseUrl) {
     });
 }
 
-function base64Encode(s) {
-    const bytes = unescape(encodeURIComponent(s)); // UTF-8, one char per byte
-    let out = "";
-    for (let i = 0; i < bytes.length; i += 3) {
-        const n = (bytes.charCodeAt(i) << 16) |
-            ((i + 1 < bytes.length ? bytes.charCodeAt(i + 1) : 0) << 8) |
-            (i + 2 < bytes.length ? bytes.charCodeAt(i + 2) : 0);
-        out += B64.charAt((n >> 18) & 63) + B64.charAt((n >> 12) & 63) +
-            (i + 1 < bytes.length ? B64.charAt((n >> 6) & 63) : "=") +
-            (i + 2 < bytes.length ? B64.charAt(n & 63) : "=");
-    }
-    return out;
-}
-
 // Each clip playlist travels in its source name as a data: URI that FFmpeg
 // reads (via ffmpeg://; its HLS demuxer reopens playlists by name, so mpv-only
 // names like memory:// don't work). The player must be told these are HLS; see
@@ -1054,7 +973,7 @@ function base64Encode(s) {
 function clipsEdl(clips) {
     const parts = clips.map((c) => {
         const source = "ffmpeg://data:application/vnd.apple.mpegurl;base64," +
-            base64Encode(c.text);
+            util.base64Encode(c.text);
         // %n% is the length of the name in bytes; it is all ASCII here.
         return "%" + source.length + "%" + source +
             ",start=" + CLIP_START_S + ",length=" + c.seconds.toFixed(3);
@@ -1111,7 +1030,7 @@ function resolveStream(id) {
 
 // The catalogue's films and series by id, for dressing up search hits.
 function vodById() {
-    return cached("byid", CACHE_TTL_MS, () => {
+    return util.memo("byid", CACHE_SEC, () => {
         const byId = {};
         vodCategories().forEach((c) => {
             (c.items || []).forEach((item) => {

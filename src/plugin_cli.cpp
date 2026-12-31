@@ -10,8 +10,7 @@
 //   jtplay --plugin FILE --resolve ID          what would be played
 //
 // Answers are JSON on standard output, console.log() and errors go to
-// standard error, and the exit status says whether it worked. See
-// docs/plugins.md.
+// standard error, and the exit status says whether it worked.
 #include "plugin_cli.h"
 
 #include <cstdio>

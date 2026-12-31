@@ -137,16 +137,6 @@ const SEARCH_LIMIT = 200;
 // (newest episodes first), keeping the download and the plugin heap in bounds.
 const FEED_BYTES = 4 << 20;
 
-const cache = {};
-function cached(key, ttl_min, produce) {
-    const hit = cache[key];
-    if (hit && Date.now() - hit.time < ttl_min * 60 * 1000)
-        return hit.value;
-    const value = produce();
-    cache[key] = { time: Date.now(), value: value };
-    return value;
-}
-
 function getText(url, options) {
     const res = http.get(url, options || { timeout: 20 });
     if (!res.ok)
@@ -206,36 +196,12 @@ const utf8Length = s => utf8Walk(s, Infinity).bytes;
 
 // --- A little RSS reading ------------------------------------------------
 
-const NAMED = {
-    amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
-    lsquo: "\u2018", rsquo: "\u2019", ldquo: "\u201c", rdquo: "\u201d",
-    ndash: "\u2013", mdash: "\u2014", hellip: "\u2026", bull: "\u2022",
-    middot: "\u00b7", copy: "\u00a9", reg: "\u00ae", trade: "\u2122"
-};
-
-function codePoint(n) {
-    return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff)
-        ? String.fromCodePoint(n) : "\ufffd";
-}
-
-// One pass, so "&amp;lt;" stays "&lt;".
-function decodeEntities(s) {
-    return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e) => {
-        if (e[0] === "#")
-            return codePoint(e[1] === "x" || e[1] === "X"
-                             ? parseInt(e.slice(2), 16) : Number(e.slice(1)));
-        const v = NAMED[e.toLowerCase()];
-        return v === undefined ? m : v;
-    });
-}
-
-const stripTags = s => s.replace(/<[^>]*>/g, " ");
 const unwrapCdata = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
 
 // Markup, entities and HTML that was escaped into the text (common in
 // <itunes:summary>) all removed: plain, single-spaced text.
 function plainText(s) {
-    return stripTags(decodeEntities(stripTags(unwrapCdata(s))))
+    return util.stripTags(util.decodeEntities(util.stripTags(unwrapCdata(s))))
         .replace(/\s+/g, " ").trim();
 }
 
@@ -258,7 +224,7 @@ function tagAttr(xml, tag, attr) {
     const re = attrRes[key] || (attrRes[key] =
         new RegExp("<" + tag + "\\s[^>]*?\\b" + attr + "\\s*=\\s*([\"'])(.*?)\\1", "i"));
     const m = re.exec(xml);
-    return m ? decodeEntities(m[2]).trim() : "";
+    return m ? util.decodeEntities(m[2]).trim() : "";
 }
 
 const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
@@ -364,17 +330,16 @@ function parseFeed(xml, showImage) {
     return show;
 }
 
+// By the URL of the feed: its later pages do not have the image of the show.
+const showImages = {};
+
 // The show of a feed, with MAX_EPISODES of its episodes from byte 'from'
 // on (0, the start: the newest), and 'next', the byte the next of them
 // starts at when there are more.
 function readFeed(url, from) {
     from = from || 0;
-    return cached("feed:" + url + (from ? "#" + from : ""), 15, () => {
-        let image;
-        if (from) {
-            const start = cache["feed:" + url];
-            image = start ? start.value.image : "";
-        }
+    return util.memo("feed:" + url + (from ? "#" + from : ""), 15 * 60, () => {
+        const image = from ? showImages[url] || "" : undefined;
         const part = getFeedPart(url, from);
         if (part.from !== from) {
             // The server sent the feed from its start: the episodes from
@@ -386,7 +351,9 @@ function readFeed(url, from) {
             }
             part.text = part.text.slice(at.index);
         }
-        const show = parseFeed(part.text, from ? image : undefined);
+        const show = parseFeed(part.text, image);
+        if (!from)
+            showImages[url] = show.image;
         // An episode not read is more; so is one cut off where the text
         // ends, if the feed goes on.
         const cutOff = show.stop >= 0 && part.text.indexOf("</item>", show.stop) < 0;
@@ -432,7 +399,7 @@ function largeArt(url) {
 // not wrapped in a list.
 function browseGenre(genre) {
     const cc = homeCountry();
-    return cached("genre:" + cc + ":" + genre, 60, () => {
+    return util.memo("genre:" + cc + ":" + genre, 60 * 60, () => {
         const res = http.get("https://itunes.apple.com/" + cc + "/rss/toppodcasts/limit=" +
                              CHART_SIZE + "/genre=" + encodeURIComponent(genre) + "/json",
                              { timeout: 20 });
@@ -466,7 +433,7 @@ function browseCountries() {
 
 // A country's chart. Apple has none for some of the smaller stores.
 function browseChart(cc) {
-    return cached("chart:" + cc, 60, () => {
+    return util.memo("chart:" + cc, 60 * 60, () => {
         const res = http.get("https://rss.applemarketingtools.com/api/v2/" + cc +
                              "/podcasts/top/" + CHART_SIZE + "/podcasts.json", { timeout: 20 });
         if (!res.ok) {
@@ -504,7 +471,7 @@ function searchShows(query, cc) {
 }
 
 function feedOfApple(cc, id) {
-    return cached("apple:" + cc + ":" + id, 24 * 60, () => {
+    return util.memo("apple:" + cc + ":" + id, 24 * 60 * 60, () => {
         const data = getJson("https://itunes.apple.com/lookup?id=" + encodeURIComponent(id) +
                              "&country=" + cc);
         const hit = (data.results || []).find(r => r.feedUrl);
@@ -514,7 +481,7 @@ function feedOfApple(cc, id) {
 
 // Apple's own episode list for a show, for when its feed is unusable.
 function appleEpisodes(cc, id) {
-    return cached("apple-episodes:" + cc + ":" + id, 15, () => {
+    return util.memo("apple-episodes:" + cc + ":" + id, 15 * 60, () => {
         const data = getJson("https://itunes.apple.com/lookup?id=" + encodeURIComponent(id) +
                              "&country=" + cc + "&entity=podcastEpisode&limit=" + MAX_EPISODES);
         return (data.results || [])

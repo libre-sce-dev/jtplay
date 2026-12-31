@@ -356,7 +356,7 @@ bool JsPlugin::Evaluate(const std::string& code, const char* name, JSValue& resu
 }
 
 JsPlugin::JsPlugin(const std::string& path, std::shared_ptr<const JsEnvironment> env)
-  : provider(JS_UNDEFINED), env_(std::move(env)), settle_(JS_UNDEFINED), path_(path),
+  : provider(JS_UNDEFINED), env_(std::move(env)), settle_(JS_UNDEFINED),
     name_(BaseName(path)) {
   id_ = name_;
   if (id_.size() > 3 && id_.compare(id_.size() - 3, 3, ".js") == 0)

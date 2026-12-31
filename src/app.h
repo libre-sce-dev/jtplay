@@ -376,6 +376,8 @@ private:
   // 'keep': the entry to put the cursor on (by id), if it is there.
   void RequestBrowse(const std::string& id, const std::string& name,
                      bool replace, const std::string& keep = std::string());
+  void ShowBrowseError(const std::string& id, const std::string& name,
+                       const std::string& error, bool replace);
   // Remembers where the source on screen was left; OpenSource reopens it there.
   // Not for the library's views.
   void RememberPlace();

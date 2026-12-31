@@ -8,7 +8,6 @@
 #include <cstdlib>
 #include <ctime>
 #include <random>
-#include <unordered_set>
 
 #include "app.h"
 #include "app_internal.h"
@@ -187,15 +186,7 @@ void App::QueueLoadMore(bool advance) {
   PostTask(Lane::Browse, [this, request, cancel, source, id, cursor, query, folder] {
     browse::Listing result;
     std::string next, error;
-    {
-      net::CancelScope scope(cancel);
-      if (!net::Cancelled()) {
-        if (query.empty())
-          source->BrowsePage(id, cursor, result, next, error);
-        else if (!source->SearchPage(folder, query, cursor, result, next, error) && error.empty())
-          error = "the search failed";
-      }
-    }
+    FetchPage(source, cancel, id, folder, query, cursor, result, next, error);
     Reply([this, request, source, id, cursor, query, result = std::move(result), next,
            error]() mutable {
       if (request != queue_more_request_)
@@ -225,15 +216,9 @@ void App::QueueLoadMore(bool advance) {
 
       // Appended after what is there (it is what comes next, whatever the
       // sort); duplicates are left out.
-      std::unordered_set<std::string> seen;
-      for (const browse::Entry& e : queue_.entries)
-        seen.insert(e.id);
       const size_t before = queue_.entries.size();
       const bool fresh_order = play_order_key_ == PlayOrderKey();
-      for (const browse::Entry& e : result)
-        if (seen.insert(e.id).second)
-          queue_.entries.push_back(e);
-      const size_t added = queue_.entries.size() - before;
+      const size_t added = AppendNew(queue_.entries, result);
       queue_.next = added == 0 && next == cursor ? std::string() : next;
       // The play order grows likewise: shuffled, the new page is shuffled on
       // its own after the rest, so nothing plays twice.
@@ -256,12 +241,7 @@ void App::QueueLoadMore(bool advance) {
         if (here.id == id && here.query == query && here.next == cursor) {
           const std::string keep = sel_entry_ >= 0 && sel_entry_ < (int)here.entries.size()
                                  ? here.entries[sel_entry_].id : std::string();
-          std::unordered_set<std::string> listed;
-          for (const browse::Entry& e : here.raw)
-            listed.insert(e.id);
-          for (const browse::Entry& e : result)
-            if (listed.insert(e.id).second)
-              here.raw.push_back(e);
+          AppendNew(here.raw, result);
           here.next = queue_.next;
           NoteSourceArt(current_source_, here.raw);
           SortLevel(here);

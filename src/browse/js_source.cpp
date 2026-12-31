@@ -423,7 +423,7 @@ bool DiscoverJsSources(const JsPluginPtr& plugin, std::vector<SourcePtr>& out,
     const bool can_search = HasFunction(ctx, item.get(), "search");
 
     // imageHeaders: { "<URL prefix>": { name: value } }, sent when the app
-    // downloads artwork from there (see docs/plugins.md).
+    // downloads artwork from there.
     Ref image_headers(ctx, JS_GetPropertyStr(ctx, item.get(), "imageHeaders"));
     if (JS_IsObject(image_headers.get())) {
       const bool ok = ForEachProperty(ctx, image_headers.get(),

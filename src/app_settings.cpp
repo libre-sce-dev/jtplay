@@ -142,7 +142,7 @@ void App::BuildSettings(std::vector<ui::SettingsPage::Item>& out) {
       return n ? std::to_string(n) + (n == 1 ? " item" : " items") : std::string("Empty");
     },
     [this](int) { ConfirmForgetContinue(); }, true});
-  // What the plugins ask for (a provider's 'settings', see docs/plugins.md): a
+  // What the plugins ask for (a provider's 'settings'): a
   // section each, under the plugin's name.
   if (js_provider_) {
     for (const browse::JsPluginPtr& plugin : js_provider_->Plugins()) {

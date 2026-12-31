@@ -56,15 +56,7 @@ function api(path) {
 }
 
 // Listings are browsed back and forth; keep them for a few minutes.
-const cache = {};
-function cached(key, produce) {
-    const hit = cache[key];
-    if (hit && Date.now() - hit.time < 5 * 60 * 1000)
-        return hit.value;
-    const value = produce();
-    cache[key] = { time: Date.now(), value: value };
-    return value;
-}
+const CACHE_SEC = 5 * 60;
 
 function folder(id, name, description, image) {
     return { id: id, type: "folder", name: name, description: description || "", image: image || "" };
@@ -111,7 +103,7 @@ function stations(path, next) {
     const offset = offsetOf(next);
     const sep = path.indexOf("?") < 0 ? "?" : "&";
     const url = path + sep + "hidebroken=true&limit=" + LIMIT + "&offset=" + offset;
-    return cached(url, () => page(api(url), offset));
+    return util.memo(url, CACHE_SEC, () => page(api(url), offset));
 }
 
 function browseRoot() {
@@ -124,7 +116,7 @@ function browseRoot() {
 }
 
 function browseCountries() {
-    return cached("countries", () =>
+    return util.memo("countries", CACHE_SEC, () =>
         api("/json/countries?order=stationcount&reverse=true&hidebroken=true")
             .filter(c => c.stationcount >= 5 && c.iso_3166_1)
             .map(c => folder("country:" + c.iso_3166_1,
@@ -133,7 +125,7 @@ function browseCountries() {
 }
 
 function browseTags() {
-    return cached("tags", () =>
+    return util.memo("tags", CACHE_SEC, () =>
         api("/json/tags?order=stationcount&reverse=true&hidebroken=true&limit=60")
             .filter(t => t.name)
             .map(t => folder("tag:" + t.name,

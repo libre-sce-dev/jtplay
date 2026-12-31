@@ -9,12 +9,14 @@
 #include <cstdio>
 #include <ctime>
 #include <string>
+#include <unordered_set>
 
 #include <RmlUi/Core.h>
 
 #include "browse/files.h"
 #include "browse/source.h"
 #include "icons.h"
+#include "net/cancel.h"
 
 namespace appdetail {
 
@@ -246,6 +248,34 @@ inline std::string ProgressWidth(int64_t position, int64_t duration) {
     return "0%";
   const int64_t pct = position * 100 / duration;
   return std::to_string(pct < 2 ? 2 : pct > 100 ? 100 : pct) + "%";
+}
+
+// A page of the folder 'id', or of the search for 'query' in 'folder' when
+// there is one, unless 'cancel' was given up on while it waited its turn.
+inline void FetchPage(const browse::SourcePtr& source, const net::CancelToken& cancel,
+                      const std::string& id, const std::string& folder,
+                      const std::string& query, const std::string& cursor,
+                      browse::Listing& out, std::string& next, std::string& error) {
+  net::CancelScope scope(cancel);
+  if (net::Cancelled())
+    return;
+  if (query.empty())
+    source->BrowsePage(id, cursor, out, next, error);
+  else if (!source->SearchPage(folder, query, cursor, out, next, error) && error.empty())
+    error = "the search failed";
+}
+
+// Appends what 'to' does not have yet: a page can overlap the previous one
+// (the listing shifted while paged). Returns how many that were.
+inline size_t AppendNew(browse::Listing& to, const browse::Listing& page) {
+  std::unordered_set<std::string> seen;
+  for (const browse::Entry& e : to)
+    seen.insert(e.id);
+  const size_t before = to.size();
+  for (const browse::Entry& e : page)
+    if (seen.insert(e.id).second)
+      to.push_back(e);
+  return to.size() - before;
 }
 
 } // namespace appdetail

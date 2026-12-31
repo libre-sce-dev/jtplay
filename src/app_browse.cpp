@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
-#include <unordered_set>
 
 #include "app.h"
 #include "app_internal.h"
@@ -189,6 +188,35 @@ void App::RememberPlace() {
   library_.SetPlace(current_source_->Key(), levels);
 }
 
+// 'id' could not be listed.
+void App::ShowBrowseError(const std::string& id, const std::string& name,
+                          const std::string& error, bool replace) {
+  // Turned away for want of a sign-in: asked for at once, over the
+  // folder that failed (Cancel leaves it there; select asks again).
+  const bool sign_in = SmbSignInError(error);
+  // A refresh that failed leaves the listing there was, and says so
+  // (unless a sign-in is what it wants: then it is gone).
+  if (replace && !path_.empty() && path_.back().error.empty() && !sign_in) {
+    ShowToast(error, icon::kWarning);
+    return;
+  }
+  // Anything else becomes the folder on screen: where it is, what went
+  // wrong, and select to retry (see ActivateSelection).
+  if (replace && !path_.empty())
+    path_.pop_back();
+  BrowseLevel failed;
+  failed.id = id;
+  failed.name = name;
+  failed.error = error;
+  sel_entry_ = 0;
+  path_.push_back(std::move(failed));
+  RebuildEntryRows();
+  RebuildCrumb();
+  RebuildDetail();
+  if (sign_in && !sign_in_.IsOpen())
+    PromptSmbSignIn(current_source_, [this] { RefreshContainer(); });
+}
+
 // Lists 'id' on the worker. The result is pushed as a new level, or with
 // 'replace' takes the place of the current one (a refresh), keeping the
 // cursor on the same entry if it is still there.
@@ -235,30 +263,7 @@ void App::RequestBrowse(const std::string& id, const std::string& name,
       };
       if (!error.empty()) {
         resume_anyway();
-        // Turned away for want of a sign-in: asked for at once, over the
-        // folder that failed (Cancel leaves it there; select asks again).
-        const bool sign_in = SmbSignInError(error);
-        // A refresh that failed leaves the listing there was, and says so
-        // (unless a sign-in is what it wants: then it is gone).
-        if (replace && !path_.empty() && path_.back().error.empty() && !sign_in) {
-          ShowToast(error, icon::kWarning);
-          return;
-        }
-        // Anything else becomes the folder on screen: where it is, what went
-        // wrong, and select to retry (see ActivateSelection).
-        if (replace && !path_.empty())
-          path_.pop_back();
-        BrowseLevel failed;
-        failed.id = id;
-        failed.name = name;
-        failed.error = error;
-        sel_entry_ = 0;
-        path_.push_back(std::move(failed));
-        RebuildEntryRows();
-        RebuildCrumb();
-        RebuildDetail();
-        if (sign_in && !sign_in_.IsOpen())
-          PromptSmbSignIn(current_source_, [this] { RefreshContainer(); });
+        ShowBrowseError(id, name, error, replace);
         return;
       }
 
@@ -715,16 +720,7 @@ void App::LoadMore() {
   PostTask(Lane::Browse, [this, ticket, request, source, depth, id, cursor, query, folder] {
     browse::Listing result;
     std::string next, error;
-    {
-      net::CancelScope scope(ticket.cancel);
-      if (!net::Cancelled()) { // given up on while it waited its turn
-        if (query.empty())
-          source->BrowsePage(id, cursor, result, next, error);
-        else if (!source->SearchPage(folder, query, cursor, result, next, error) &&
-                 error.empty())
-          error = "the search failed";
-      }
-    }
+    FetchPage(source, ticket.cancel, id, folder, query, cursor, result, next, error);
 
     Reply([this, request, depth, id, cursor, result = std::move(result), next,
            error]() mutable {
@@ -756,18 +752,7 @@ void App::LoadMore() {
       if (!was_on_more && sel_entry_ >= 0)
         keep = here.entries[sel_entry_].id;
 
-      // A page overlapping the previous one (the listing shifted while paged)
-      // adds only what is new.
-      std::unordered_set<std::string> seen;
-      for (const browse::Entry& e : here.raw)
-        seen.insert(e.id);
-      size_t added = 0;
-      for (browse::Entry& e : result) {
-        if (!seen.insert(e.id).second)
-          continue;
-        here.raw.push_back(std::move(e));
-        added++;
-      }
+      const size_t added = AppendNew(here.raw, result);
       // A source that keeps handing back the same page has no more.
       here.next = added == 0 && next == cursor ? std::string() : next;
       NoteSourceArt(current_source_, here.raw);
