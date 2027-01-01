@@ -110,7 +110,7 @@ if(JTPLAY_WERROR)
     target_compile_options(jtplay PRIVATE -Werror)
 endif()
 # SMB: libsmb2 6 or later (its share listing changed shape before that) and
-# libmicrodns, both in pacbrew. Without them the app is built without SMB.
+# libmicrodns, both in packages-sdk. Without them the app is built without SMB.
 set(JTPLAY_HAVE_SMB OFF)
 if(JTPLAY_SMB)
     pkg_check_modules(SMB2 IMPORTED_TARGET libsmb2>=6)
